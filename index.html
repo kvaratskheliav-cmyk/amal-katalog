@@ -117,6 +117,8 @@ const INSTANT_NOODLES = "Сэнсой и Гау До · Лапша быстро�
 const PAPRICHI_SAUCES = "Папричи · Соусы";
 const PAPRICHI_VINEGARS = "Папричи · Винные уксусы";
 const SENSOY_SAUCES = "Сэнсой · Соусы";
+const SENSOY_VINEGAR = "Сэнсой · Рисовый уксус";
+const SENSOY_BULK = "Сэнсой · Большая тара";
 const LORENZ_LINES = [/\b(?:sallets|saltletts)\b/i, /\bpomi?sticks\b/i, /\bcrunchips\b/i];
 function isChocolateCoated(it) { return /в\s+шоколаде/i.test(it.n1c || it.n); }
 function isNoodleCup(it) { return /стакан/i.test(it.n1c || it.n); }
@@ -147,6 +149,8 @@ function sensoyPackaging(it) {
 }
 function catalogSection(it) {
   if (/^Mutti(?:\s*·|$)/i.test(it.s)) return MUTTI_SECTION;
+  if ((it.s === SENSOY_SAUCES || it.s === SENSOY_VINEGAR) &&
+      /bag\s+in\s+box/i.test(it.n1c || it.n)) return SENSOY_BULK;
   if (/^(?:Сэнсой|Гау До) · Лапша быстрого приготовления$/i.test(it.s) ||
       /(?:сэнсой|гау\s+до)[,\s]+бп(?=\s)/i.test(it.n1c || it.n)) return INSTANT_NOODLES;
   return it.s;
@@ -160,6 +164,7 @@ const sectionSorters = new Map([
   [PAPRICHI_SAUCES, glassFirst],
   [PAPRICHI_VINEGARS, glassFirst],
   [SENSOY_SAUCES, (a, b) => sensoyPackaging(a) - sensoyPackaging(b) || comparePackSize(a, b)],
+  [SENSOY_BULK, (a, b) => Number(a.s === SENSOY_VINEGAR) - Number(b.s === SENSOY_VINEGAR)],
   [INSTANT_NOODLES, (a, b) => Number(isNoodleCup(a)) - Number(isNoodleCup(b))],
 ]);
 let DATA = null, cart = {};   // cart: idx -> qty
@@ -284,8 +289,9 @@ function orderedCatalogIndices(items) {
   const afterSanPellegrinoSections = new Map([
     [PAPRICHI_SAUCES, []],
     [PAPRICHI_VINEGARS, []],
-    ["Сэнсой · Рисовый уксус", []],
+    [SENSOY_VINEGAR, []],
     [SENSOY_SAUCES, []],
+    [SENSOY_BULK, []],
   ]);
   let firstMovedSection, afterSanPellegrino;
   for (const {group, title, indices} of sections.values()) {
