@@ -111,6 +111,8 @@ let PT = params.get("t") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_
 PT = (PT || "").replace(/[^koрrs]/g, "") || "";
 const PT_NAMES = {k:"Крупный опт", o:"Опт", r:"Розничные", s:"Спец цена"};
 const NEW_GROUP = "🆕 Новинки";
+const MARS_COOKIES = "Mars · Печенье";
+function isChocolateCoated(it) { return /в\s+шоколаде/i.test(it.n1c || it.n); }
 let DATA = null, cart = {};   // cart: idx -> qty
 let displayOrder = [];
 // «замок»: ?f=код.код — каналы сбыта клиента (даёт бот). Товар виден, если совпал хоть один канал.
@@ -237,6 +239,9 @@ function init() {
     if (!newSections.has(it.s)) newSections.set(it.s, []);
     newSections.get(it.s).push(idx);
   });
+  newSections.get(MARS_COOKIES)?.sort((a, b) =>
+    Number(isChocolateCoated(DATA.items[a])) - Number(isChocolateCoated(DATA.items[b]))
+  );
   displayOrder = [...newSections.values()].flat().concat(otherIndices);
   const groups = [...new Set(displayOrder.map(i => DATA.items[i]).filter(priceOf).map(it => it.g))];
   const chips = document.getElementById("chips");
@@ -320,9 +325,13 @@ function render() {
     if (query && !normS(it.n).includes(query)) return;
     const price = priceOf(it);
     if (!price) return;                    // без цены этого типа не показываем
-    if (it.s !== lastSec) {
-      lastSec = it.s;
-      const s = document.createElement("div"); s.className = "sec"; s.textContent = it.s;
+    let section = it.s;
+    if (section === MARS_COOKIES) {
+      section = isChocolateCoated(it) ? "Mars · Печенье в шоколаде" : "Mars · Сухое печенье";
+    }
+    if (section !== lastSec) {
+      lastSec = section;
+      const s = document.createElement("div"); s.className = "sec"; s.textContent = section;
       list.appendChild(s);
     }
     const qty = cart[idx] || 0;
