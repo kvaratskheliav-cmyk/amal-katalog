@@ -121,7 +121,10 @@ const SENSOY_VINEGAR = "Сэнсой · Рисовый уксус";
 const SENSOY_BULK = "Сэнсой · Большая тара";
 const SENSOY_SUSHI = "Сэнсой · Для суши и кухни";
 const SENSOY_NOODLES = "Сэнсой · Лапша и фунчоза";
-const SENSOY_SUSHI_ORDER = [/суши\s*[-–—]?\s*нори/i, /имбир/i, /васаби/i, /панировочн/i, /бамбуков/i];
+const CHIM_CHIM_SAUCES = "Чим-Чим · Соусы";
+const CHIM_CHIM_SUSHI = "Чим-Чим · Для суши и кухни";
+const CHIM_CHIM_NOODLES = "Чим-Чим · Лапша и фунчоза";
+const SUSHI_ORDER = [/суши\s*[-–—]?\s*нори/i, /имбир/i, /васаби/i, /панировочн/i, /бамбуков/i];
 const LORENZ_LINES = [/\b(?:sallets|saltletts)\b/i, /\bpomi?sticks\b/i, /\bcrunchips\b/i];
 function isChocolateCoated(it) { return /в\s+шоколаде/i.test(it.n1c || it.n); }
 function isNoodleCup(it) { return /стакан/i.test(it.n1c || it.n); }
@@ -145,20 +148,28 @@ function muttiPackaging(it) {
   if (/ж\s*\/\s*б/i.test(it.n1c || it.n)) return 1;
   return 2;
 }
-function sensoyPackaging(it) {
+function saucePackaging(it) {
   if (isGlass(it)) return 0;
   if (/пэт|пластик|дой[\s-]*пак/i.test(it.n1c || it.n)) return 1;
   return 2;
 }
-function sensoySushiOrder(it) {
-  const rank = SENSOY_SUSHI_ORDER.findIndex(pattern => pattern.test(it.n1c || it.n));
-  return rank < 0 ? SENSOY_SUSHI_ORDER.length : rank;
+function compareSaucePackaging(a, b) {
+  return saucePackaging(a) - saucePackaging(b) || comparePackSize(a, b);
+}
+function sushiOrder(it) {
+  const rank = SUSHI_ORDER.findIndex(pattern => pattern.test(it.n1c || it.n));
+  return rank < 0 ? SUSHI_ORDER.length : rank;
+}
+function compareSushiGoods(a, b) {
+  return sushiOrder(a) - sushiOrder(b) || comparePackSize(a, b);
 }
 function catalogSection(it) {
   if (/^Mutti(?:\s*·|$)/i.test(it.s)) return MUTTI_SECTION;
   if ((it.s === SENSOY_SAUCES || it.s === SENSOY_VINEGAR) &&
       /bag\s+in\s+box/i.test(it.n1c || it.n)) return SENSOY_BULK;
   if (it.s === "Сэнсой · Суши-нори" || it.s === "Сэнсой · Васаби") return SENSOY_SUSHI;
+  if (it.s === "Чим-Чим · Суши-нори" || it.s === "Чим-Чим · Васаби") return CHIM_CHIM_SUSHI;
+  if (it.s === "Чим-Чим · Лапша" || it.s === "Чим-Чим · Фунчоза") return CHIM_CHIM_NOODLES;
   if (/^(?:Сэнсой|Гау До) · Лапша быстрого приготовления$/i.test(it.s) ||
       /(?:сэнсой|гау\s+до)[,\s]+бп(?=\s)/i.test(it.n1c || it.n)) return INSTANT_NOODLES;
   return it.s;
@@ -171,9 +182,12 @@ const sectionSorters = new Map([
   ["Oreo · Печенье", comparePackSize],
   [PAPRICHI_SAUCES, glassFirst],
   [PAPRICHI_VINEGARS, glassFirst],
-  [SENSOY_SAUCES, (a, b) => sensoyPackaging(a) - sensoyPackaging(b) || comparePackSize(a, b)],
+  [SENSOY_SAUCES, compareSaucePackaging],
   [SENSOY_BULK, (a, b) => Number(a.s === SENSOY_VINEGAR) - Number(b.s === SENSOY_VINEGAR)],
-  [SENSOY_SUSHI, (a, b) => sensoySushiOrder(a) - sensoySushiOrder(b)],
+  [SENSOY_SUSHI, compareSushiGoods],
+  [CHIM_CHIM_SAUCES, compareSaucePackaging],
+  [CHIM_CHIM_SUSHI, compareSushiGoods],
+  [CHIM_CHIM_NOODLES, comparePackSize],
   [INSTANT_NOODLES, (a, b) => Number(isNoodleCup(a)) - Number(isNoodleCup(b))],
 ]);
 let DATA = null, cart = {};   // cart: idx -> qty
@@ -294,13 +308,20 @@ function orderedCatalogIndices(items) {
     if (!sections.has(key)) sections.set(key, {group: it.g, title, indices: []});
     sections.get(key).indices.push(idx);
   });
-  const sectionOrder = [...sections.values()];
+  let sectionOrder = [...sections.values()];
   const peanutsIndex = sectionOrder.findIndex(({title}) => title === "Сэнсой · Арахис в глазури");
   const noriChipsIndex = sectionOrder.findIndex(({title}) => title === "Сэнсой · Чипсы нори");
   if (peanutsIndex >= 0 && noriChipsIndex >= 0) {
     const [peanuts] = sectionOrder.splice(peanutsIndex, 1);
     const insertAt = peanutsIndex < noriChipsIndex ? noriChipsIndex - 1 : noriChipsIndex;
     sectionOrder.splice(insertAt, 0, peanuts);
+  }
+  const chimChimTitles = [CHIM_CHIM_SAUCES, CHIM_CHIM_SUSHI, CHIM_CHIM_NOODLES, "Чим-Чим · Чипсы нори"];
+  const firstChimChim = sectionOrder.findIndex(({title}) => chimChimTitles.includes(title));
+  if (firstChimChim >= 0) {
+    const chimChimSections = chimChimTitles.flatMap(title => sectionOrder.filter(section => section.title === title));
+    sectionOrder = sectionOrder.filter(({title}) => !chimChimTitles.includes(title));
+    sectionOrder.splice(firstChimChim, 0, ...chimChimSections);
   }
   const newIndices = [], otherIndices = [];
   const afterSanPellegrinoSections = new Map([
