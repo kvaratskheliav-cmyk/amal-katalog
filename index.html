@@ -294,6 +294,14 @@ function orderedCatalogIndices(items) {
     if (!sections.has(key)) sections.set(key, {group: it.g, title, indices: []});
     sections.get(key).indices.push(idx);
   });
+  const sectionOrder = [...sections.values()];
+  const peanutsIndex = sectionOrder.findIndex(({title}) => title === "Сэнсой · Арахис в глазури");
+  const noriChipsIndex = sectionOrder.findIndex(({title}) => title === "Сэнсой · Чипсы нори");
+  if (peanutsIndex >= 0 && noriChipsIndex >= 0) {
+    const [peanuts] = sectionOrder.splice(peanutsIndex, 1);
+    const insertAt = peanutsIndex < noriChipsIndex ? noriChipsIndex - 1 : noriChipsIndex;
+    sectionOrder.splice(insertAt, 0, peanuts);
+  }
   const newIndices = [], otherIndices = [];
   const afterSanPellegrinoSections = new Map([
     [PAPRICHI_SAUCES, []],
@@ -305,7 +313,7 @@ function orderedCatalogIndices(items) {
     [SENSOY_NOODLES, []],
   ]);
   let firstMovedSection, afterSanPellegrino;
-  for (const {group, title, indices} of sections.values()) {
+  for (const {group, title, indices} of sectionOrder) {
     const compare = sectionSorters.get(title);
     if (compare) indices.sort((a, b) => compare(items[a], items[b]));
     const movedSection = afterSanPellegrinoSections.get(title);
