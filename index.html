@@ -135,24 +135,31 @@ const KUBAN_ACID = "Кубанская Осень · Уксусная кисло
 const KUBAN_VINEGAR = "Кубанская Осень · Уксус";
 const KUBAN_GLASS_KETCHUPS = "Кубанская Осень · Кетчупы в стекле";
 const KUBAN_GLASS_SAUCES = "Кубанская Осень · Соусы в стекле";
+const KUBAN_HONEY_MUSHROOMS = "Кубанская Осень · Опята";
 const KUBAN_KETCHUPS = "Кубанская Осень · Кетчупы";
 const KUBAN_BEANS = "Кубанская Осень · Фасоль";
 const KUBAN_LECHO = "Кубанская Осень · Лечо";
 const KUBAN_TOMATOES = "Кубанская Осень · Томаты";
 const KUBAN_ASSORTED = "Кубанская Осень · Ассорти";
 const KUBAN_CUCUMBERS = "Кубанская Осень · Огурцы";
+const HEINZ_POUCH_SAUCES = "Хайнц · Соусы дой-пак";
+const HEINZ_CANNED_VEGETABLES = "Хайнц · Консервация";
+const HEINZ_LAST_POUCHES = ["4601674086268", "4601674086343"];   // сырный, чесночный
 const BRAND_SECTION_ORDERS = [
   [CHIM_CHIM_SAUCES, CHIM_CHIM_SUSHI, CHIM_CHIM_NOODLES, "Чим-Чим · Чипсы нори"],
   [TAMAKI_VINEGARS, TAMAKI_SAUCES, TAMAKI_BULK, TAMAKI_BREADING, "Тамаки · Чипсы нори"],
+  [HEINZ_POUCH_SAUCES, HEINZ_CANNED_VEGETABLES],
   [
     KUBAN_CONDIMENTS, KUBAN_TOMATO_PASTE, PAYA_TOMATO_PASTE, KUBAN_ACID, KUBAN_VINEGAR,
-    KUBAN_GLASS_KETCHUPS, KUBAN_GLASS_SAUCES, KUBAN_KETCHUPS, KUBAN_BEANS, KUBAN_LECHO,
+    KUBAN_GLASS_KETCHUPS, KUBAN_GLASS_SAUCES, KUBAN_HONEY_MUSHROOMS, KUBAN_KETCHUPS,
+    KUBAN_BEANS, KUBAN_LECHO,
     KUBAN_TOMATOES, KUBAN_ASSORTED, KUBAN_CUCUMBERS,
   ],
 ];
 const KUBAN_SECTIONS_BY_NAME = [
   [/томатная\s+паста/i, KUBAN_TOMATO_PASTE],
   [/уксусная\s+кислота/i, KUBAN_ACID],
+  [/опята/i, KUBAN_HONEY_MUSHROOMS],
   [/фасоль/i, KUBAN_BEANS],
   [/лечо/i, KUBAN_LECHO],
   [/ассорти/i, KUBAN_ASSORTED],
@@ -284,6 +291,8 @@ const sectionSorters = new Map([
   [KUBAN_KETCHUPS, comparePackSize],
   [KUBAN_TOMATOES, comparePackSize],
   [KUBAN_CUCUMBERS, comparePackSize],
+  [HEINZ_POUCH_SAUCES, (a, b) => HEINZ_LAST_POUCHES.indexOf(a.b) - HEINZ_LAST_POUCHES.indexOf(b.b)],
+  [HEINZ_CANNED_VEGETABLES, (a, b) => Number(/горошек/i.test(b.n1c || b.n)) - Number(/горошек/i.test(a.n1c || a.n))],
   [INSTANT_NOODLES, (a, b) => Number(isNoodleCup(a)) - Number(isNoodleCup(b))],
 ]);
 let DATA = null, cart = {};   // cart: idx -> qty
