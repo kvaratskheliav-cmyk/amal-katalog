@@ -133,10 +133,30 @@ const KUBAN_TOMATO_PASTE = "Кубанская Осень · Томатная П
 const PAYA_TOMATO_PASTE = "ПАЯ · Томатная Паста";
 const KUBAN_ACID = "Кубанская Осень · Уксусная кислота";
 const KUBAN_VINEGAR = "Кубанская Осень · Уксус";
+const KUBAN_GLASS_KETCHUPS = "Кубанская Осень · Кетчупы в стекле";
+const KUBAN_GLASS_SAUCES = "Кубанская Осень · Соусы в стекле";
+const KUBAN_BEANS = "Кубанская Осень · Фасоль";
+const KUBAN_LECHO = "Кубанская Осень · Лечо";
+const KUBAN_TOMATOES = "Кубанская Осень · Томаты";
+const KUBAN_ASSORTED = "Кубанская Осень · Ассорти";
+const KUBAN_CUCUMBERS = "Кубанская Осень · Огурцы";
 const BRAND_SECTION_ORDERS = [
   [CHIM_CHIM_SAUCES, CHIM_CHIM_SUSHI, CHIM_CHIM_NOODLES, "Чим-Чим · Чипсы нори"],
   [TAMAKI_VINEGARS, TAMAKI_SAUCES, TAMAKI_BULK, TAMAKI_BREADING, "Тамаки · Чипсы нори"],
-  [KUBAN_CONDIMENTS, KUBAN_TOMATO_PASTE, PAYA_TOMATO_PASTE, KUBAN_ACID, KUBAN_VINEGAR],
+  [
+    KUBAN_CONDIMENTS, KUBAN_TOMATO_PASTE, PAYA_TOMATO_PASTE, KUBAN_ACID, KUBAN_VINEGAR,
+    KUBAN_GLASS_KETCHUPS, KUBAN_GLASS_SAUCES, KUBAN_BEANS, KUBAN_LECHO,
+    KUBAN_TOMATOES, KUBAN_ASSORTED, KUBAN_CUCUMBERS,
+  ],
+];
+const KUBAN_SECTIONS_BY_NAME = [
+  [/томатная\s+паста/i, KUBAN_TOMATO_PASTE],
+  [/уксусная\s+кислота/i, KUBAN_ACID],
+  [/фасоль/i, KUBAN_BEANS],
+  [/лечо/i, KUBAN_LECHO],
+  [/ассорти/i, KUBAN_ASSORTED],
+  [/(?:томаты|помидоры)/i, KUBAN_TOMATOES],
+  [/(?:огурцы|корнишоны)/i, KUBAN_CUCUMBERS],
 ];
 const SUSHI_ORDER = [/суши\s*[-–—]?\s*нори/i, /имбир/i, /васаби/i, /панировочн/i, /бамбуков/i];
 const LORENZ_LINES = [/\b(?:sallets|saltletts)\b/i, /\bpomi?sticks\b/i, /\bcrunchips\b/i];
@@ -164,6 +184,7 @@ function packSize(it) {
 function comparePackSize(a, b) { return packSize(a) - packSize(b); }
 function glassFirst(a, b) { return Number(isGlass(b)) - Number(isGlass(a)) || comparePackSize(a, b); }
 function isMustard(it) { return /горчица/i.test(it.n1c || it.n); }
+function isNarsharab(it) { return /наршараб/i.test(it.n1c || it.n); }
 function lorenzLine(it) {
   const line = LORENZ_LINES.findIndex(pattern => pattern.test(it.n1c || it.n));
   return line < 0 ? LORENZ_LINES.length : line;
@@ -208,6 +229,17 @@ function compareExim(a, b) {
   }
   return comparePackSize(a, b);
 }
+function kubanSection(it) {
+  const name = it.n1c || it.n;
+  if (isGlass(it)) {
+    if (/кетчуп/i.test(name)) return KUBAN_GLASS_KETCHUPS;
+    if (isNarsharab(it) || (/соус\s+шашлычный/i.test(name) && packSize(it) === 360)) {
+      return KUBAN_GLASS_SAUCES;
+    }
+  }
+  const category = KUBAN_SECTIONS_BY_NAME.find(([pattern]) => pattern.test(name));
+  return category?.[1] || it.s;
+}
 function catalogSection(it) {
   if (/^Mutti(?:\s*·|$)/i.test(it.s)) return MUTTI_SECTION;
   if ((it.s === SENSOY_SAUCES || it.s === SENSOY_VINEGAR) &&
@@ -218,11 +250,7 @@ function catalogSection(it) {
   if (it.s.startsWith(TAMAKI_SAUCES)) {
     return /уксус/i.test(it.n1c || it.n) ? TAMAKI_VINEGARS : TAMAKI_SAUCES;
   }
-  if (it.s.startsWith("Кубанская Осень")) {
-    const name = it.n1c || it.n;
-    if (/томатная\s+паста/i.test(name)) return KUBAN_TOMATO_PASTE;
-    if (/уксусная\s+кислота/i.test(name)) return KUBAN_ACID;
-  }
+  if (it.s.startsWith("Кубанская Осень")) return kubanSection(it);
   if (/^(?:Сэнсой|Гау До) · Лапша быстрого приготовления$/i.test(it.s) ||
       /(?:сэнсой|гау\s+до)[,\s]+бп(?=\s)/i.test(it.n1c || it.n)) return INSTANT_NOODLES;
   return it.s;
@@ -250,6 +278,10 @@ const sectionSorters = new Map([
   [KUBAN_TOMATO_PASTE, glassFirst],
   [PAYA_TOMATO_PASTE, comparePackSize],
   [KUBAN_VINEGAR, comparePackSize],
+  [KUBAN_GLASS_KETCHUPS, comparePackSize],
+  [KUBAN_GLASS_SAUCES, (a, b) => Number(isNarsharab(b)) - Number(isNarsharab(a)) || comparePackSize(a, b)],
+  [KUBAN_TOMATOES, comparePackSize],
+  [KUBAN_CUCUMBERS, comparePackSize],
   [INSTANT_NOODLES, (a, b) => Number(isNoodleCup(a)) - Number(isNoodleCup(b))],
 ]);
 let DATA = null, cart = {};   // cart: idx -> qty
