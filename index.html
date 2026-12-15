@@ -124,14 +124,30 @@ const SENSOY_NOODLES = "Сэнсой · Лапша и фунчоза";
 const CHIM_CHIM_SAUCES = "Чим-Чим · Соусы";
 const CHIM_CHIM_SUSHI = "Чим-Чим · Для суши и кухни";
 const CHIM_CHIM_NOODLES = "Чим-Чим · Лапша и фунчоза";
+const TAMAKI_VINEGARS = "Тамаки · Уксусы";
+const TAMAKI_SAUCES = "Тамаки · Соусы";
+const TAMAKI_BULK = "Тамаки · Большой формат (HoReCa)";
+const TAMAKI_BREADING = "Тамаки · Панировка";
+const BRAND_SECTION_ORDERS = [
+  [CHIM_CHIM_SAUCES, CHIM_CHIM_SUSHI, CHIM_CHIM_NOODLES, "Чим-Чим · Чипсы нори"],
+  [TAMAKI_VINEGARS, TAMAKI_SAUCES, TAMAKI_BULK, TAMAKI_BREADING, "Тамаки · Чипсы нори"],
+];
 const SUSHI_ORDER = [/суши\s*[-–—]?\s*нори/i, /имбир/i, /васаби/i, /панировочн/i, /бамбуков/i];
 const LORENZ_LINES = [/\b(?:sallets|saltletts)\b/i, /\bpomi?sticks\b/i, /\bcrunchips\b/i];
 function isChocolateCoated(it) { return /в\s+шоколаде/i.test(it.n1c || it.n); }
 function isNoodleCup(it) { return /стакан/i.test(it.n1c || it.n); }
 function isGlass(it) { return /стекло/i.test(it.n1c || it.n); }
+function packLabel(it) {
+  // У некоторых соусов Тамаки объём указан только в названии исходного раздела.
+  if (it.s.startsWith(TAMAKI_SAUCES) && /^\d+\s*шт\.?$/i.test(it.p || "")) {
+    const volume = it.s.match(/\d+(?:[.,]\d+)?\s*(?:мл|л)$/i);
+    if (volume) return `${volume[0]} × ${it.p}`;
+  }
+  return it.p;
+}
 function packSize(it) {
   const pattern = /(\d+(?:[.,]\d+)?)\s*(кг|гр?|мл|литр?|л)(?![а-яё])/i;
-  const size = pattern.exec(it.p || "") || pattern.exec(it.n1c || it.n);
+  const size = pattern.exec(packLabel(it) || "") || pattern.exec(it.n1c || it.n);
   if (!size) return Number.MAX_SAFE_INTEGER;
   const scale = /^(?:кг|л|литр?)$/i.test(size[2]) ? 1000 : 1;
   return Number(size[1].replace(",", ".")) * scale;
@@ -170,6 +186,9 @@ function catalogSection(it) {
   if (it.s === "Сэнсой · Суши-нори" || it.s === "Сэнсой · Васаби") return SENSOY_SUSHI;
   if (it.s === "Чим-Чим · Суши-нори" || it.s === "Чим-Чим · Васаби") return CHIM_CHIM_SUSHI;
   if (it.s === "Чим-Чим · Лапша" || it.s === "Чим-Чим · Фунчоза") return CHIM_CHIM_NOODLES;
+  if (it.s.startsWith(TAMAKI_SAUCES)) {
+    return /уксус/i.test(it.n1c || it.n) ? TAMAKI_VINEGARS : TAMAKI_SAUCES;
+  }
   if (/^(?:Сэнсой|Гау До) · Лапша быстрого приготовления$/i.test(it.s) ||
       /(?:сэнсой|гау\s+до)[,\s]+бп(?=\s)/i.test(it.n1c || it.n)) return INSTANT_NOODLES;
   return it.s;
@@ -188,6 +207,10 @@ const sectionSorters = new Map([
   [CHIM_CHIM_SAUCES, compareSaucePackaging],
   [CHIM_CHIM_SUSHI, compareSushiGoods],
   [CHIM_CHIM_NOODLES, comparePackSize],
+  [TAMAKI_VINEGARS, compareSaucePackaging],
+  [TAMAKI_SAUCES, compareSaucePackaging],
+  [TAMAKI_BULK, comparePackSize],
+  [TAMAKI_BREADING, comparePackSize],
   [INSTANT_NOODLES, (a, b) => Number(isNoodleCup(a)) - Number(isNoodleCup(b))],
 ]);
 let DATA = null, cart = {};   // cart: idx -> qty
@@ -316,12 +339,12 @@ function orderedCatalogIndices(items) {
     const insertAt = peanutsIndex < noriChipsIndex ? noriChipsIndex - 1 : noriChipsIndex;
     sectionOrder.splice(insertAt, 0, peanuts);
   }
-  const chimChimTitles = [CHIM_CHIM_SAUCES, CHIM_CHIM_SUSHI, CHIM_CHIM_NOODLES, "Чим-Чим · Чипсы нори"];
-  const firstChimChim = sectionOrder.findIndex(({title}) => chimChimTitles.includes(title));
-  if (firstChimChim >= 0) {
-    const chimChimSections = chimChimTitles.flatMap(title => sectionOrder.filter(section => section.title === title));
-    sectionOrder = sectionOrder.filter(({title}) => !chimChimTitles.includes(title));
-    sectionOrder.splice(firstChimChim, 0, ...chimChimSections);
+  for (const titles of BRAND_SECTION_ORDERS) {
+    const first = sectionOrder.findIndex(({title}) => titles.includes(title));
+    if (first < 0) continue;
+    const brandSections = titles.flatMap(title => sectionOrder.filter(section => section.title === title));
+    sectionOrder = sectionOrder.filter(({title}) => !titles.includes(title));
+    sectionOrder.splice(first, 0, ...brandSections);
   }
   const newIndices = [], otherIndices = [];
   const afterSanPellegrinoSections = new Map([
@@ -453,11 +476,12 @@ function render() {
     }
     const qty = cart[idx] || 0;
     const k = it.k || 0;
+    const pack = packLabel(it);
     const card = document.createElement("div"); card.className = "card";
     card.innerHTML =
       '<img loading="lazy" src="' + it.i + '">' +
       '<div class="nm">' + esc(it.n) + '</div>' +
-      '<div class="meta">' + flagOf(it.c) + esc(it.c) + (it.p ? " · " + esc(it.p) : "") + '</div>' +
+      '<div class="meta">' + flagOf(it.c) + esc(it.c) + (pack ? " · " + esc(pack) : "") + '</div>' +
       '<div class="pr">' + fmt(price) + '</div>' +
       (k >= 1 ? '<div class="krat">' + (k > 1 ? 'коробка ' + k + ' шт — заказ кратно ' + k : 'кратность 1 — заказ поштучно') + '</div>' : '') +
       '<div class="rowsum" id="rs' + idx + '">' + (qty ? "= " + fmt(qty * price) : "") + '</div>' +
