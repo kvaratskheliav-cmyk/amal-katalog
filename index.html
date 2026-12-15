@@ -134,6 +134,9 @@ const BRAND_SECTION_ORDERS = [
 ];
 const SUSHI_ORDER = [/суши\s*[-–—]?\s*нори/i, /имбир/i, /васаби/i, /панировочн/i, /бамбуков/i];
 const LORENZ_LINES = [/\b(?:sallets|saltletts)\b/i, /\bpomi?sticks\b/i, /\bcrunchips\b/i];
+// У этих товаров материал и тип тары не указаны в названии.
+const EXIM_GLASS = new Set(["845603000091", "6931544930024"]);
+const EXIM_BULK = new Set(["6947593017210", "16229914974"]);
 function isChocolateCoated(it) { return /в\s+шоколаде/i.test(it.n1c || it.n); }
 function isNoodleCup(it) { return /стакан/i.test(it.n1c || it.n); }
 function isGlass(it) { return /стекло/i.test(it.n1c || it.n); }
@@ -146,10 +149,10 @@ function packLabel(it) {
   return it.p;
 }
 function packSize(it) {
-  const pattern = /(\d+(?:[.,]\d+)?)\s*(кг|гр?|мл|литр?|л)(?![а-яё])/i;
+  const pattern = /(\d+(?:[.,]\d+)?)\s*(кг|гр?|мл|литр?|лт?)(?![а-яё])/i;
   const size = pattern.exec(packLabel(it) || "") || pattern.exec(it.n1c || it.n);
   if (!size) return Number.MAX_SAFE_INTEGER;
-  const scale = /^(?:кг|л|литр?)$/i.test(size[2]) ? 1000 : 1;
+  const scale = /^(?:кг|лт?|литр?)$/i.test(size[2]) ? 1000 : 1;
   return Number(size[1].replace(",", ".")) * scale;
 }
 function comparePackSize(a, b) { return packSize(a) - packSize(b); }
@@ -178,6 +181,25 @@ function sushiOrder(it) {
 }
 function compareSushiGoods(a, b) {
   return sushiOrder(a) - sushiOrder(b) || comparePackSize(a, b);
+}
+function eximOrder(it) {
+  const name = it.n1c || it.n;
+  if (/молоко/i.test(name)) return 0;
+  if (EXIM_BULK.has(it.b)) return 5;
+  if (/шрирача/i.test(name)) return 2;
+  if (/паста/i.test(name)) return 3;
+  if (EXIM_GLASS.has(it.b) || isGlass(it)) return 1;
+  return 4;
+}
+function compareExim(a, b) {
+  const group = eximOrder(a);
+  const difference = group - eximOrder(b);
+  if (difference) return difference;
+  // У шрирачи и паст сначала группируем одинаковые наименования.
+  if (group === 2 || group === 3) {
+    return a.n.localeCompare(b.n, "ru", {sensitivity: "base"}) || comparePackSize(a, b);
+  }
+  return comparePackSize(a, b);
 }
 function catalogSection(it) {
   if (/^Mutti(?:\s*·|$)/i.test(it.s)) return MUTTI_SECTION;
@@ -211,6 +233,7 @@ const sectionSorters = new Map([
   [TAMAKI_SAUCES, compareSaucePackaging],
   [TAMAKI_BULK, comparePackSize],
   [TAMAKI_BREADING, comparePackSize],
+  ["Эксим Пасифик", compareExim],
   [INSTANT_NOODLES, (a, b) => Number(isNoodleCup(a)) - Number(isNoodleCup(b))],
 ]);
 let DATA = null, cart = {};   // cart: idx -> qty
