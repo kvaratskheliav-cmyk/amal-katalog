@@ -112,7 +112,40 @@ PT = (PT || "").replace(/[^koрrs]/g, "") || "";
 const PT_NAMES = {k:"Крупный опт", o:"Опт", r:"Розничные", s:"Спец цена"};
 const NEW_GROUP = "🆕 Новинки";
 const MARS_COOKIES = "Mars · Печенье";
+const MUTTI_SECTION = "Mutti · Томаты и соусы (Италия)";
+const INSTANT_NOODLES = "Сэнсой и Гау До · Лапша быстрого приготовления";
+const LORENZ_LINES = [/\b(?:sallets|saltletts)\b/i, /\bpomi?sticks\b/i, /\bcrunchips\b/i];
 function isChocolateCoated(it) { return /в\s+шоколаде/i.test(it.n1c || it.n); }
+function isNoodleCup(it) { return /стакан/i.test(it.n1c || it.n); }
+function weightInGrams(it) {
+  const weightPattern = /(\d+(?:[.,]\d+)?)\s*(кг|гр?)(?![а-яё])/i;
+  const weight = weightPattern.exec(it.p || "") || weightPattern.exec(it.n1c || it.n);
+  if (!weight) return Number.MAX_SAFE_INTEGER;
+  return Number(weight[1].replace(",", ".")) * (weight[2].toLowerCase() === "кг" ? 1000 : 1);
+}
+function lorenzLine(it) {
+  const line = LORENZ_LINES.findIndex(pattern => pattern.test(it.n1c || it.n));
+  return line < 0 ? LORENZ_LINES.length : line;
+}
+function muttiPackaging(it) {
+  if (it.b === "8005110554209") return 3;   // соус для пиццы 4,1 кг — последним
+  const name = it.n1c || it.n;
+  if (/стекло/i.test(name)) return 0;
+  if (/ж\s*\/\s*б/i.test(name)) return 1;
+  return 2;
+}
+function catalogSection(it) {
+  if (/^Mutti(?:\s*·|$)/i.test(it.s)) return MUTTI_SECTION;
+  if (/^(?:Сэнсой|Гау До) · Лапша быстрого приготовления$/i.test(it.s) ||
+      /(?:сэнсой|гау\s+до)[,\s]+бп(?=\s)/i.test(it.n1c || it.n)) return INSTANT_NOODLES;
+  return it.s;
+}
+const sectionSorters = new Map([
+  [MARS_COOKIES, (a, b) => Number(isChocolateCoated(a)) - Number(isChocolateCoated(b))],
+  ["Lorenz", (a, b) => lorenzLine(a) - lorenzLine(b) || weightInGrams(a) - weightInGrams(b)],
+  [MUTTI_SECTION, (a, b) => muttiPackaging(a) - muttiPackaging(b) || weightInGrams(a) - weightInGrams(b)],
+  [INSTANT_NOODLES, (a, b) => Number(isNoodleCup(a)) - Number(isNoodleCup(b))],
+]);
 let DATA = null, cart = {};   // cart: idx -> qty
 let displayOrder = [];
 // «замок»: ?f=код.код — каналы сбыта клиента (даёт бот). Товар виден, если совпал хоть один канал.
@@ -222,27 +255,32 @@ loadAll(0)
   .catch(() => { document.getElementById("list").innerHTML = '<div class="empty">Не удалось загрузить каталог. Проверьте интернет и откройте заново.</div>'; });
 
 let activeGroup = "", query = "";
+function orderedCatalogIndices(items) {
+  // Меняем порядок показа; индекс товара в DATA.items по-прежнему используется в заказе.
+  const sections = new Map();
+  items.forEach((it, idx) => {
+    const title = catalogSection(it);
+    const key = `${it.g}\0${title}`;
+    if (!sections.has(key)) sections.set(key, {group: it.g, title, indices: []});
+    sections.get(key).indices.push(idx);
+  });
+  const newIndices = [], otherIndices = [];
+  for (const {group, title, indices} of sections.values()) {
+    const compare = sectionSorters.get(title);
+    if (compare) indices.sort((a, b) => compare(items[a], items[b]));
+    const target = group === NEW_GROUP ? newIndices : otherIndices;
+    target.push(...indices);
+  }
+  return newIndices.concat(otherIndices);
+}
+
 function init() {
   document.getElementById("upd").textContent = "цены на " + DATA.updated;
   if (!PT || !PT_NAMES[PT]) {
     document.body.innerHTML = '<div class="nopric">Откройте каталог кнопкой в боте <b>@amal_katalog_bot</b>.</div>';
     return;
   }
-  // Новинки первыми, по разделам. В заказ по-прежнему идёт индекс из DATA.items.
-  const newSections = new Map();
-  const otherIndices = [];
-  DATA.items.forEach((it, idx) => {
-    if (it.g !== NEW_GROUP) {
-      otherIndices.push(idx);
-      return;
-    }
-    if (!newSections.has(it.s)) newSections.set(it.s, []);
-    newSections.get(it.s).push(idx);
-  });
-  newSections.get(MARS_COOKIES)?.sort((a, b) =>
-    Number(isChocolateCoated(DATA.items[a])) - Number(isChocolateCoated(DATA.items[b]))
-  );
-  displayOrder = [...newSections.values()].flat().concat(otherIndices);
+  displayOrder = orderedCatalogIndices(DATA.items);
   const groups = [...new Set(displayOrder.map(i => DATA.items[i]).filter(priceOf).map(it => it.g))];
   const chips = document.getElementById("chips");
   const mk = (label, val) => {
@@ -325,9 +363,11 @@ function render() {
     if (query && !normS(it.n).includes(query)) return;
     const price = priceOf(it);
     if (!price) return;                    // без цены этого типа не показываем
-    let section = it.s;
+    let section = catalogSection(it);
     if (section === MARS_COOKIES) {
       section = isChocolateCoated(it) ? "Mars · Печенье в шоколаде" : "Mars · Сухое печенье";
+    } else if (section === INSTANT_NOODLES && isNoodleCup(it)) {
+      section += " · В стаканах";
     }
     if (section !== lastSec) {
       lastSec = section;
