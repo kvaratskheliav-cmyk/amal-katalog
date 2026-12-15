@@ -123,6 +123,7 @@ function weightInGrams(it) {
   if (!weight) return Number.MAX_SAFE_INTEGER;
   return Number(weight[1].replace(",", ".")) * (weight[2].toLowerCase() === "кг" ? 1000 : 1);
 }
+function compareWeight(a, b) { return weightInGrams(a) - weightInGrams(b); }
 function lorenzLine(it) {
   const line = LORENZ_LINES.findIndex(pattern => pattern.test(it.n1c || it.n));
   return line < 0 ? LORENZ_LINES.length : line;
@@ -142,8 +143,10 @@ function catalogSection(it) {
 }
 const sectionSorters = new Map([
   [MARS_COOKIES, (a, b) => Number(isChocolateCoated(a)) - Number(isChocolateCoated(b))],
-  ["Lorenz", (a, b) => lorenzLine(a) - lorenzLine(b) || weightInGrams(a) - weightInGrams(b)],
-  [MUTTI_SECTION, (a, b) => muttiPackaging(a) - muttiPackaging(b) || weightInGrams(a) - weightInGrams(b)],
+  ["Lorenz", (a, b) => lorenzLine(a) - lorenzLine(b) || compareWeight(a, b)],
+  [MUTTI_SECTION, (a, b) => muttiPackaging(a) - muttiPackaging(b) || compareWeight(a, b)],
+  ["Milka · Печенье", compareWeight],
+  ["Oreo · Печенье", compareWeight],
   [INSTANT_NOODLES, (a, b) => Number(isNoodleCup(a)) - Number(isNoodleCup(b))],
 ]);
 let DATA = null, cart = {};   // cart: idx -> qty
