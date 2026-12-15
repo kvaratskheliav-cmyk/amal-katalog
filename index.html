@@ -128,9 +128,15 @@ const TAMAKI_VINEGARS = "Тамаки · Уксусы";
 const TAMAKI_SAUCES = "Тамаки · Соусы";
 const TAMAKI_BULK = "Тамаки · Большой формат (HoReCa)";
 const TAMAKI_BREADING = "Тамаки · Панировка";
+const KUBAN_CONDIMENTS = "Кубанская Осень · Горчица и Хрен";
+const KUBAN_TOMATO_PASTE = "Кубанская Осень · Томатная Паста";
+const PAYA_TOMATO_PASTE = "ПАЯ · Томатная Паста";
+const KUBAN_ACID = "Кубанская Осень · Уксусная кислота";
+const KUBAN_VINEGAR = "Кубанская Осень · Уксус";
 const BRAND_SECTION_ORDERS = [
   [CHIM_CHIM_SAUCES, CHIM_CHIM_SUSHI, CHIM_CHIM_NOODLES, "Чим-Чим · Чипсы нори"],
   [TAMAKI_VINEGARS, TAMAKI_SAUCES, TAMAKI_BULK, TAMAKI_BREADING, "Тамаки · Чипсы нори"],
+  [KUBAN_CONDIMENTS, KUBAN_TOMATO_PASTE, PAYA_TOMATO_PASTE, KUBAN_ACID, KUBAN_VINEGAR],
 ];
 const SUSHI_ORDER = [/суши\s*[-–—]?\s*нори/i, /имбир/i, /васаби/i, /панировочн/i, /бамбуков/i];
 const LORENZ_LINES = [/\b(?:sallets|saltletts)\b/i, /\bpomi?sticks\b/i, /\bcrunchips\b/i];
@@ -157,6 +163,7 @@ function packSize(it) {
 }
 function comparePackSize(a, b) { return packSize(a) - packSize(b); }
 function glassFirst(a, b) { return Number(isGlass(b)) - Number(isGlass(a)) || comparePackSize(a, b); }
+function isMustard(it) { return /горчица/i.test(it.n1c || it.n); }
 function lorenzLine(it) {
   const line = LORENZ_LINES.findIndex(pattern => pattern.test(it.n1c || it.n));
   return line < 0 ? LORENZ_LINES.length : line;
@@ -211,6 +218,11 @@ function catalogSection(it) {
   if (it.s.startsWith(TAMAKI_SAUCES)) {
     return /уксус/i.test(it.n1c || it.n) ? TAMAKI_VINEGARS : TAMAKI_SAUCES;
   }
+  if (it.s.startsWith("Кубанская Осень")) {
+    const name = it.n1c || it.n;
+    if (/томатная\s+паста/i.test(name)) return KUBAN_TOMATO_PASTE;
+    if (/уксусная\s+кислота/i.test(name)) return KUBAN_ACID;
+  }
   if (/^(?:Сэнсой|Гау До) · Лапша быстрого приготовления$/i.test(it.s) ||
       /(?:сэнсой|гау\s+до)[,\s]+бп(?=\s)/i.test(it.n1c || it.n)) return INSTANT_NOODLES;
   return it.s;
@@ -234,6 +246,10 @@ const sectionSorters = new Map([
   [TAMAKI_BULK, comparePackSize],
   [TAMAKI_BREADING, comparePackSize],
   ["Эксим Пасифик", compareExim],
+  [KUBAN_CONDIMENTS, (a, b) => Number(isMustard(b)) - Number(isMustard(a)) || comparePackSize(a, b)],
+  [KUBAN_TOMATO_PASTE, glassFirst],
+  [PAYA_TOMATO_PASTE, comparePackSize],
+  [KUBAN_VINEGAR, comparePackSize],
   [INSTANT_NOODLES, (a, b) => Number(isNoodleCup(a)) - Number(isNoodleCup(b))],
 ]);
 let DATA = null, cart = {};   // cart: idx -> qty
