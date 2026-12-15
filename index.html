@@ -135,6 +135,7 @@ const KUBAN_ACID = "Кубанская Осень · Уксусная кисло
 const KUBAN_VINEGAR = "Кубанская Осень · Уксус";
 const KUBAN_GLASS_KETCHUPS = "Кубанская Осень · Кетчупы в стекле";
 const KUBAN_GLASS_SAUCES = "Кубанская Осень · Соусы в стекле";
+const KUBAN_KETCHUPS = "Кубанская Осень · Кетчупы";
 const KUBAN_BEANS = "Кубанская Осень · Фасоль";
 const KUBAN_LECHO = "Кубанская Осень · Лечо";
 const KUBAN_TOMATOES = "Кубанская Осень · Томаты";
@@ -145,7 +146,7 @@ const BRAND_SECTION_ORDERS = [
   [TAMAKI_VINEGARS, TAMAKI_SAUCES, TAMAKI_BULK, TAMAKI_BREADING, "Тамаки · Чипсы нори"],
   [
     KUBAN_CONDIMENTS, KUBAN_TOMATO_PASTE, PAYA_TOMATO_PASTE, KUBAN_ACID, KUBAN_VINEGAR,
-    KUBAN_GLASS_KETCHUPS, KUBAN_GLASS_SAUCES, KUBAN_BEANS, KUBAN_LECHO,
+    KUBAN_GLASS_KETCHUPS, KUBAN_GLASS_SAUCES, KUBAN_KETCHUPS, KUBAN_BEANS, KUBAN_LECHO,
     KUBAN_TOMATOES, KUBAN_ASSORTED, KUBAN_CUCUMBERS,
   ],
 ];
@@ -280,6 +281,7 @@ const sectionSorters = new Map([
   [KUBAN_VINEGAR, comparePackSize],
   [KUBAN_GLASS_KETCHUPS, comparePackSize],
   [KUBAN_GLASS_SAUCES, (a, b) => Number(isNarsharab(b)) - Number(isNarsharab(a)) || comparePackSize(a, b)],
+  [KUBAN_KETCHUPS, comparePackSize],
   [KUBAN_TOMATOES, comparePackSize],
   [KUBAN_CUCUMBERS, comparePackSize],
   [INSTANT_NOODLES, (a, b) => Number(isNoodleCup(a)) - Number(isNoodleCup(b))],
