@@ -116,6 +116,7 @@ const MUTTI_SECTION = "Mutti · Томаты и соусы (Италия)";
 const INSTANT_NOODLES = "Сэнсой и Гау До · Лапша быстрого приготовления";
 const PAPRICHI_SAUCES = "Папричи · Соусы";
 const PAPRICHI_VINEGARS = "Папричи · Винные уксусы";
+const SENSOY_SAUCES = "Сэнсой · Соусы";
 const LORENZ_LINES = [/\b(?:sallets|saltletts)\b/i, /\bpomi?sticks\b/i, /\bcrunchips\b/i];
 function isChocolateCoated(it) { return /в\s+шоколаде/i.test(it.n1c || it.n); }
 function isNoodleCup(it) { return /стакан/i.test(it.n1c || it.n); }
@@ -139,6 +140,11 @@ function muttiPackaging(it) {
   if (/ж\s*\/\s*б/i.test(it.n1c || it.n)) return 1;
   return 2;
 }
+function sensoyPackaging(it) {
+  if (isGlass(it)) return 0;
+  if (/пэт|пластик|дой[\s-]*пак/i.test(it.n1c || it.n)) return 1;
+  return 2;
+}
 function catalogSection(it) {
   if (/^Mutti(?:\s*·|$)/i.test(it.s)) return MUTTI_SECTION;
   if (/^(?:Сэнсой|Гау До) · Лапша быстрого приготовления$/i.test(it.s) ||
@@ -153,6 +159,7 @@ const sectionSorters = new Map([
   ["Oreo · Печенье", comparePackSize],
   [PAPRICHI_SAUCES, glassFirst],
   [PAPRICHI_VINEGARS, glassFirst],
+  [SENSOY_SAUCES, (a, b) => sensoyPackaging(a) - sensoyPackaging(b) || comparePackSize(a, b)],
   [INSTANT_NOODLES, (a, b) => Number(isNoodleCup(a)) - Number(isNoodleCup(b))],
 ]);
 let DATA = null, cart = {};   // cart: idx -> qty
@@ -274,22 +281,26 @@ function orderedCatalogIndices(items) {
     sections.get(key).indices.push(idx);
   });
   const newIndices = [], otherIndices = [];
-  const paprichi = new Map([[PAPRICHI_SAUCES, []], [PAPRICHI_VINEGARS, []]]);
-  let paprichiStart, afterSanPellegrino;
+  const afterSanPellegrinoSections = new Map([
+    [PAPRICHI_SAUCES, []],
+    [PAPRICHI_VINEGARS, []],
+    ["Сэнсой · Рисовый уксус", []],
+    [SENSOY_SAUCES, []],
+  ]);
+  let firstMovedSection, afterSanPellegrino;
   for (const {group, title, indices} of sections.values()) {
     const compare = sectionSorters.get(title);
     if (compare) indices.sort((a, b) => compare(items[a], items[b]));
-    const paprichiSection = paprichi.get(title);
-    if (paprichiSection) paprichiStart ??= otherIndices.length;
-    const target = paprichiSection || (group === NEW_GROUP ? newIndices : otherIndices);
+    const movedSection = afterSanPellegrinoSections.get(title);
+    if (movedSection) firstMovedSection ??= otherIndices.length;
+    const target = movedSection || (group === NEW_GROUP ? newIndices : otherIndices);
     target.push(...indices);
     if (target === otherIndices && /^San Pellegrino(?:\s*·|$)/i.test(title)) {
       afterSanPellegrino = otherIndices.length;
     }
   }
-  if (paprichiStart !== undefined) {
-    otherIndices.splice(afterSanPellegrino ?? paprichiStart, 0,
-      ...paprichi.get(PAPRICHI_SAUCES), ...paprichi.get(PAPRICHI_VINEGARS));
+  if (firstMovedSection !== undefined) {
+    otherIndices.splice(afterSanPellegrino ?? firstMovedSection, 0, ...[...afterSanPellegrinoSections.values()].flat());
   }
   return newIndices.concat(otherIndices);
 }
