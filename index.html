@@ -200,6 +200,7 @@ const EXIM_BULK = new Set(["6947593017210", "16229914974"]);
 function isChocolateCoated(it) { return /в\s+шоколаде/i.test(it.n1c || it.n); }
 function isNoodleCup(it) { return /стакан/i.test(it.n1c || it.n); }
 function isGlass(it) { return /стекло/i.test(it.n1c || it.n); }
+function isTamakiVinegar(it) { return it.s === TAMAKI_VINEGARS || /уксус/i.test(it.n1c || it.n); }
 function holidayGiftBrand(it) {
   const brand = it.s.split(" · ", 1)[0];
   if (HOLIDAY_GIFT_BRANDS.includes(brand) && /набор/i.test(`${it.s} ${it.n1c || it.n}`)) return brand;
@@ -291,8 +292,8 @@ function catalogSection(it) {
   if (it.s === "Сэнсой · Суши-нори" || it.s === "Сэнсой · Васаби") return SENSOY_SUSHI;
   if (it.s === "Чим-Чим · Суши-нори" || it.s === "Чим-Чим · Васаби") return CHIM_CHIM_SUSHI;
   if (it.s === "Чим-Чим · Лапша" || it.s === "Чим-Чим · Фунчоза") return CHIM_CHIM_NOODLES;
-  if (it.s.startsWith(TAMAKI_SAUCES)) {
-    return /уксус/i.test(it.n1c || it.n) ? TAMAKI_VINEGARS : TAMAKI_SAUCES;
+  if (it.s.startsWith(TAMAKI_SAUCES) || it.s === TAMAKI_VINEGARS) {
+    return isTamakiVinegar(it) && packSize(it) !== 1000 ? TAMAKI_VINEGARS : TAMAKI_SAUCES;
   }
   if (/^(?:\d+\s+)?стоевъ?\s*,?\s+ананасы/i.test(it.n1c || it.n)) return STOEV_PINEAPPLES;
   if (it.s.startsWith("Кубанская Осень")) return kubanSection(it);
@@ -315,7 +316,7 @@ const sectionSorters = new Map([
   [CHIM_CHIM_SUSHI, compareSushiGoods],
   [CHIM_CHIM_NOODLES, comparePackSize],
   [TAMAKI_VINEGARS, compareSaucePackaging],
-  [TAMAKI_SAUCES, compareSaucePackaging],
+  [TAMAKI_SAUCES, (a, b) => compareSaucePackaging(a, b) || Number(isTamakiVinegar(a)) - Number(isTamakiVinegar(b))],
   [TAMAKI_BULK, comparePackSize],
   [TAMAKI_BREADING, comparePackSize],
   ["Эксим Пасифик", compareExim],
