@@ -35,6 +35,8 @@ body { font-family:'Montserrat',-apple-system,'Segoe UI',Roboto,Arial,sans-serif
 .sec { grid-column:1/-1; font-size:13px; font-weight:700; color:#8E8E93; margin:6px 2px 0; text-transform:uppercase; letter-spacing:.4px; }
 .card { background:#fff; border-radius:12px; padding:8px; display:flex; flex-direction:column; }
 .card img { width:100%; aspect-ratio:1; object-fit:contain; border-radius:8px; background:#F2F2F7; }
+.card--wide { grid-column:1/-1; }
+.card--wide > img { max-height:640px; }
 .nm { font-size:13px; font-weight:600; color:#1C1C1E; line-height:1.25; margin:6px 0 2px; flex:1; }
 .meta { font-size:11px; color:#8E8E93; }
 .meta .fl { height:11px; width:auto; vertical-align:-1px; margin-right:4px; border-radius:2px; box-shadow:0 0 0 1px rgba(0,0,0,.18); }
@@ -111,6 +113,7 @@ let PT = params.get("t") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_
 PT = (PT || "").replace(/[^koрrs]/g, "") || "";
 const PT_NAMES = {k:"Крупный опт", o:"Опт", r:"Розничные", s:"Спец цена"};
 const NEW_GROUP = "🆕 Новинки";
+const SAN_PELLEGRINO_ORANGE = "8002270756795";
 const MARS_COOKIES = "Mars · Печенье";
 const MUTTI_SECTION = "Mutti · Томаты и соусы (Италия)";
 const INSTANT_NOODLES = "Сэнсой и Гау До · Лапша быстрого приготовления";
@@ -573,6 +576,7 @@ function render() {
     const k = it.k || 0;
     const pack = packLabel(it);
     const card = document.createElement("div"); card.className = "card";
+    if (it.b === SAN_PELLEGRINO_ORANGE) card.classList.add("card--wide");
     card.innerHTML =
       '<img loading="lazy" src="' + it.i + '">' +
       '<div class="nm">' + esc(it.n) + '</div>' +
