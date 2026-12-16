@@ -522,14 +522,23 @@ function orderedCatalogIndices(items) {
   }
   let order = sanPellegrinoIndices.concat([...holidayGiftIndices.values()].flat(), newIndices, otherIndices);
   // Эти разделы идут за товарами из другой категории.
-  for (const [anchorTitle, sectionPattern] of [
+  for (const [anchorTitle, ...sectionPatterns] of [
     [LORENZ_SECTION, /^Пастерони · Снеки$/],
     [OREO_COOKIES, /^Кременкульское(?: · |$)/],
+    [
+      "Кременкульское",
+      /^(?:Тибио|Чибо|МакКофе)(?: · |$)/,
+      /^(?:Do Ghazal|Gordon|Акбар|Bernley)(?: · |$)/,
+      /^Фунтик(?: · |$)/,
+    ],
   ]) {
-    const lastAnchor = order.map(idx => items[idx].s).lastIndexOf(anchorTitle);
+    const lastAnchor = order.map(idx => {
+      const title = items[idx].s;
+      return title === anchorTitle || title.startsWith(`${anchorTitle} · `);
+    }).lastIndexOf(true);
     if (lastAnchor < 0) continue;
     const anchor = order[lastAnchor];
-    const moved = new Set(order.filter(idx => sectionPattern.test(items[idx].s)));
+    const moved = new Set(sectionPatterns.flatMap(pattern => order.filter(idx => pattern.test(items[idx].s))));
     order = order.filter(idx => !moved.has(idx));
     order.splice(order.indexOf(anchor) + 1, 0, ...moved);
   }
