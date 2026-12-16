@@ -580,6 +580,16 @@ function init() {
   qinp.addEventListener("focus", () => { if (!query) showSug(popular(), "Популярное"); });
   qinp.addEventListener("blur", () => setTimeout(hideSug, 250));
   document.getElementById("send").onclick = sendOrder;
+  document.getElementById("list").addEventListener("error", ({target: image}) => {
+    if (!image.matches(".card > img") || image.dataset.retried) return;
+    image.dataset.retried = "1";
+    setTimeout(() => {
+      if (!image.isConnected) return;
+      const retry = new URL(image.src);
+      retry.searchParams.set("retry", Date.now());
+      image.src = retry.href;
+    }, 500);
+  }, true);
   render();
   const cartParam = params.get("cart");
   if (cartParam) restoreCart(cartParam);
