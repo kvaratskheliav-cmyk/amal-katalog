@@ -468,17 +468,25 @@ function orderedCatalogIndices(items) {
   }
   const deCecco = sectionOrder.find(({title}) => title === DE_CECCO_PASTA);
   const heinzSections = sectionOrder.filter(({title}) => /^Хайнц(?: · |$)/.test(title));
+  const kubanSections = sectionOrder.filter(({title}) =>
+    /^(?:Кубанская Осень|ПАЯ)(?: · |$)/.test(title) || title === STOEV_PINEAPPLES);
   if (deCecco) {
-    const kubanSections = sectionOrder.filter(({title}) =>
-      /^(?:Кубанская Осень|ПАЯ)(?: · |$)/.test(title) || title === STOEV_PINEAPPLES);
     const following = new Set([...heinzSections, ...kubanSections]);
     sectionOrder = sectionOrder.filter(section => !following.has(section));
     sectionOrder.splice(sectionOrder.indexOf(deCecco) + 1, 0, ...following);
   }
   if (heinzSections.length) {
     const muttiSections = sectionOrder.filter(({title}) => title === MUTTI_SECTION);
-    sectionOrder = sectionOrder.filter(({title}) => title !== MUTTI_SECTION);
-    sectionOrder.splice(sectionOrder.indexOf(heinzSections[0]), 0, ...muttiSections);
+    const picadorSections = sectionOrder.filter(({title}) => /^Пикадор(?: · |$)/.test(title));
+    const beforeHeinz = new Set([...muttiSections, ...picadorSections]);
+    sectionOrder = sectionOrder.filter(section => !beforeHeinz.has(section));
+    sectionOrder.splice(sectionOrder.indexOf(heinzSections[0]), 0, ...beforeHeinz);
+  }
+  if (kubanSections.length) {
+    const afterKuban = new Set(sectionOrder.filter(({title}) => /^(?:Green King|Multicook)(?: · |$)/i.test(title)));
+    const lastKuban = kubanSections[kubanSections.length - 1];
+    sectionOrder = sectionOrder.filter(section => !afterKuban.has(section));
+    sectionOrder.splice(sectionOrder.indexOf(lastKuban) + 1, 0, ...afterKuban);
   }
   const sanPellegrinoIndices = [], newIndices = [], otherIndices = [];
   const holidayGiftIndices = new Map(HOLIDAY_GIFT_BRANDS.map(brand => [brand, []]));
