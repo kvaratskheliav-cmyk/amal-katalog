@@ -152,6 +152,7 @@ const HEINZ_CANNED_VEGETABLES = "Хайнц · Консервация";
 const HEINZ_LAST_POUCHES = ["4601674086268", "4601674086343"];   // сырный, чесночный
 const BLAGO_SUNFLOWER_OIL = "Благо · Подсолнечное масло";
 const BLAGO_FRYING_OIL = "Благо · Фритюрное масло";
+const DE_CECCO_PASTA = "De Cecco · Итальянская паста";
 const OIL_SECTIONS = [
   "Monini · Оливковое масло (Италия)", BLAGO_SUNFLOWER_OIL, "Каргилл · Фритюрное масло", BLAGO_FRYING_OIL,
 ];
@@ -160,7 +161,7 @@ const OIL_FLOUR_PASTA_ORDER = [
   "Супермука · Мука профессиональная",
   "Пастерони · Макаронные изделия",
   "Пастерони · Снеки",
-  "De Cecco · Итальянская паста",
+  DE_CECCO_PASTA,
 ];
 const BRAND_SECTION_ORDERS = [
   ["Pringles · Чипсы", "Lorenz"],
@@ -457,6 +458,15 @@ function orderedCatalogIndices(items) {
     const brandSections = titles.flatMap(title => sectionOrder.filter(section => section.title === title));
     sectionOrder = sectionOrder.filter(section => section === anchor || !titles.includes(section.title));
     sectionOrder.splice(sectionOrder.indexOf(anchor), 1, ...brandSections);
+  }
+  const deCecco = sectionOrder.find(({title}) => title === DE_CECCO_PASTA);
+  if (deCecco) {
+    const heinzSections = sectionOrder.filter(({title}) => /^Хайнц(?: · |$)/.test(title));
+    const kubanSections = sectionOrder.filter(({title}) =>
+      /^(?:Кубанская Осень|ПАЯ)(?: · |$)/.test(title) || title === STOEV_PINEAPPLES);
+    const following = new Set([...heinzSections, ...kubanSections]);
+    sectionOrder = sectionOrder.filter(section => !following.has(section));
+    sectionOrder.splice(sectionOrder.indexOf(deCecco) + 1, 0, ...following);
   }
   const sanPellegrinoIndices = [], newIndices = [], otherIndices = [];
   const afterSanPellegrinoSections = new Map([
