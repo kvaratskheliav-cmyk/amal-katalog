@@ -135,6 +135,16 @@ const TAMAKI_VINEGARS = "Тамаки · Уксусы";
 const TAMAKI_SAUCES = "Тамаки · Соусы";
 const TAMAKI_BULK = "Тамаки · Большой формат (HoReCa)";
 const TAMAKI_BREADING = "Тамаки · Панировка";
+const TEA_BRANDS = /^(?:Do Ghazal|Gordon|Акбар|Bernley)(?: · |$)/i;
+const TEA_BAG_COUNT = /(\d+)\s*(?:пакет[а-яё]*|пак\.?(?=\s|$)|конверт[а-яё]*|саше)/i;
+const TEA_SECTIONS = {
+  envelopes: "Чай в конвертах",
+  goldBags: "Чай Gold без конвертов",
+  bags: "Чай в пакетиках без конвертов",
+  pyramids: "Чай в пирамидках",
+  jars: "Весовой чай в банках",
+  loose: "Весовой чай",
+};
 const KUBAN_CONDIMENTS = "Кубанская Осень · Горчица и Хрен";
 const KUBAN_TOMATO_PASTE = "Кубанская Осень · Томатная Паста";
 const PAYA_TOMATO_PASTE = "ПАЯ · Томатная Паста";
@@ -170,6 +180,7 @@ const BRAND_SECTION_ORDERS = [
   ["Pringles · Чипсы", LORENZ_SECTION],
   ["Haribo · Мармелад", "Skittles · Драже"],
   OIL_FLOUR_PASTA_ORDER,
+  Object.values(TEA_SECTIONS),
   [CHIM_CHIM_SAUCES, CHIM_CHIM_SUSHI, CHIM_CHIM_NOODLES, "Чим-Чим · Чипсы нори"],
   [TAMAKI_VINEGARS, TAMAKI_SAUCES, TAMAKI_BULK, TAMAKI_BREADING, "Тамаки · Чипсы нори"],
   [HEINZ_POUCH_SAUCES, HEINZ_CANNED_VEGETABLES],
@@ -221,6 +232,30 @@ function packSize(it) {
   return Number(size[1].replace(",", ".")) * scale;
 }
 function comparePackSize(a, b) { return packSize(a) - packSize(b); }
+function teaSection(it) {
+  const name = it.n1c || it.n;
+  const description = `${it.s} ${name}`;
+  if (/пирамид/i.test(description)) return TEA_SECTIONS.pyramids;
+  if (/(?:в\s+|\d+\s*)конверт/i.test(description)) return TEA_SECTIONS.envelopes;
+  if (TEA_BAG_COUNT.test(name) || /пакетик/i.test(it.s)) {
+    return /\bgold\b|голд/i.test(name) ? TEA_SECTIONS.goldBags : TEA_SECTIONS.bags;
+  }
+  return /бан(?:к|оч)|пластик|жестян|жесть|ж\s*\/\s*б/i.test(description) ? TEA_SECTIONS.jars : TEA_SECTIONS.loose;
+}
+function teaBagDetails(it) {
+  const name = it.n1c || it.n;
+  const quantity = TEA_BAG_COUNT.exec(name);
+  const blend = name.slice(0, quantity?.index)
+    .replace(/^\s*(?:\d+\s+)?(?:чай\s+)?(?:акбар|akbar|bernley|gordon|do ghazal)\s*/i, "")
+    .replace(/^(?:(?:gold|голд|классический|цейлонский|инглиш\s+(?:классик|бр[еэ]кфаст)|english\s+(?:classic|breakfast))[\s,]+)*/i, "");
+  const classic = /^(?:ч[её]рный|зел[её]ный)[\s,.]*$/i.test(blend);
+  return {count: Number(quantity?.[1]) || Number.MAX_SAFE_INTEGER, flavored: !classic};
+}
+function compareTeaBags(a, b) {
+  const left = teaBagDetails(a);
+  const right = teaBagDetails(b);
+  return left.count - right.count || Number(left.flavored) - Number(right.flavored);
+}
 function glassFirst(a, b) { return Number(isGlass(b)) - Number(isGlass(a)) || comparePackSize(a, b); }
 function isMustard(it) { return /горчица/i.test(it.n1c || it.n); }
 function isNarsharab(it) { return /наршараб/i.test(it.n1c || it.n); }
@@ -280,6 +315,7 @@ function kubanSection(it) {
   return category?.[1] || it.s;
 }
 function catalogSection(it) {
+  if (TEA_BRANDS.test(it.s)) return teaSection(it);
   if (/^Mutti(?:\s*·|$)/i.test(it.s)) return MUTTI_SECTION;
   if (it.s === "Благо") {
     const name = it.n1c || it.n;
@@ -302,6 +338,10 @@ function catalogSection(it) {
   return it.s;
 }
 const sectionSorters = new Map([
+  [TEA_SECTIONS.envelopes, compareTeaBags],
+  [TEA_SECTIONS.goldBags, compareTeaBags],
+  [TEA_SECTIONS.bags, compareTeaBags],
+  [TEA_SECTIONS.loose, comparePackSize],
   [MARS_COOKIES, (a, b) => Number(isChocolateCoated(a)) - Number(isChocolateCoated(b))],
   [LORENZ_SECTION, (a, b) => lorenzLine(a) - lorenzLine(b) || comparePackSize(a, b)],
   [MUTTI_SECTION, (a, b) => muttiPackaging(a) - muttiPackaging(b) || comparePackSize(a, b)],
@@ -529,7 +569,7 @@ function orderedCatalogIndices(items) {
     [
       "Кременкульское",
       /^(?:Тибио|Чибо|МакКофе)(?: · |$)/,
-      /^(?:Do Ghazal|Gordon|Акбар|Bernley)(?: · |$)/,
+      TEA_BRANDS,
       /^Фунтик(?: · |$)/,
     ],
     ["Фунтик · Какао 3-в-1", /^Солнечный Остров(?: · |$)/i],
