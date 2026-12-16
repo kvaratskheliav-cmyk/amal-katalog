@@ -116,7 +116,9 @@ const PT_NAMES = {k:"Крупный опт", o:"Опт", r:"Розничные",
 const NEW_GROUP = "🆕 Новинки";
 const SAN_PELLEGRINO_ORANGE = "8002270756795";
 const HOLIDAY_GIFT_BRANDS = ["Mieszko", "Династия"];
+const LORENZ_SECTION = "Lorenz";
 const MARS_COOKIES = "Mars · Печенье";
+const OREO_COOKIES = "Oreo · Печенье";
 const MUTTI_SECTION = "Mutti · Томаты и соусы (Италия)";
 const INSTANT_NOODLES = "Сэнсой и Гау До · Лапша быстрого приготовления";
 const PAPRICHI_SAUCES = "Папричи · Соусы";
@@ -162,11 +164,10 @@ const OIL_FLOUR_PASTA_ORDER = [
   ...OIL_SECTIONS,
   "Супермука · Мука профессиональная",
   "Пастерони · Макаронные изделия",
-  "Пастерони · Снеки",
   DE_CECCO_PASTA,
 ];
 const BRAND_SECTION_ORDERS = [
-  ["Pringles · Чипсы", "Lorenz"],
+  ["Pringles · Чипсы", LORENZ_SECTION],
   ["Haribo · Мармелад", "Skittles · Драже"],
   OIL_FLOUR_PASTA_ORDER,
   [CHIM_CHIM_SAUCES, CHIM_CHIM_SUSHI, CHIM_CHIM_NOODLES, "Чим-Чим · Чипсы нори"],
@@ -174,8 +175,8 @@ const BRAND_SECTION_ORDERS = [
   [HEINZ_POUCH_SAUCES, HEINZ_CANNED_VEGETABLES],
   [
     KUBAN_CONDIMENTS, KUBAN_TOMATO_PASTE, PAYA_TOMATO_PASTE, KUBAN_ACID, KUBAN_VINEGAR,
-    KUBAN_GLASS_KETCHUPS, KUBAN_GLASS_SAUCES, KUBAN_HONEY_MUSHROOMS, KUBAN_KETCHUPS,
-    KUBAN_BEANS, KUBAN_LECHO,
+    KUBAN_GLASS_KETCHUPS, KUBAN_GLASS_SAUCES, KUBAN_KETCHUPS,
+    KUBAN_HONEY_MUSHROOMS, KUBAN_BEANS, KUBAN_LECHO,
     KUBAN_TOMATOES, KUBAN_ASSORTED, KUBAN_CUCUMBERS,
   ],
   ["Кубанская Осень · Ананасы", STOEV_PINEAPPLES],
@@ -301,10 +302,10 @@ function catalogSection(it) {
 }
 const sectionSorters = new Map([
   [MARS_COOKIES, (a, b) => Number(isChocolateCoated(a)) - Number(isChocolateCoated(b))],
-  ["Lorenz", (a, b) => lorenzLine(a) - lorenzLine(b) || comparePackSize(a, b)],
+  [LORENZ_SECTION, (a, b) => lorenzLine(a) - lorenzLine(b) || comparePackSize(a, b)],
   [MUTTI_SECTION, (a, b) => muttiPackaging(a) - muttiPackaging(b) || comparePackSize(a, b)],
   ["Milka · Печенье", comparePackSize],
-  ["Oreo · Печенье", comparePackSize],
+  [OREO_COOKIES, comparePackSize],
   [PAPRICHI_SAUCES, glassFirst],
   [PAPRICHI_VINEGARS, glassFirst],
   [SENSOY_SAUCES, compareSaucePackaging],
@@ -466,14 +467,18 @@ function orderedCatalogIndices(items) {
     sectionOrder.splice(sectionOrder.indexOf(anchor), 1, ...brandSections);
   }
   const deCecco = sectionOrder.find(({title}) => title === DE_CECCO_PASTA);
+  const heinzSections = sectionOrder.filter(({title}) => /^Хайнц(?: · |$)/.test(title));
   if (deCecco) {
-    const kremenkulskoeSections = sectionOrder.filter(({title}) => /^Кременкульское(?: · |$)/.test(title));
-    const heinzSections = sectionOrder.filter(({title}) => /^Хайнц(?: · |$)/.test(title));
     const kubanSections = sectionOrder.filter(({title}) =>
       /^(?:Кубанская Осень|ПАЯ)(?: · |$)/.test(title) || title === STOEV_PINEAPPLES);
-    const following = new Set([...kremenkulskoeSections, ...heinzSections, ...kubanSections]);
+    const following = new Set([...heinzSections, ...kubanSections]);
     sectionOrder = sectionOrder.filter(section => !following.has(section));
     sectionOrder.splice(sectionOrder.indexOf(deCecco) + 1, 0, ...following);
+  }
+  if (heinzSections.length) {
+    const muttiSections = sectionOrder.filter(({title}) => title === MUTTI_SECTION);
+    sectionOrder = sectionOrder.filter(({title}) => title !== MUTTI_SECTION);
+    sectionOrder.splice(sectionOrder.indexOf(heinzSections[0]), 0, ...muttiSections);
   }
   const sanPellegrinoIndices = [], newIndices = [], otherIndices = [];
   const holidayGiftIndices = new Map(HOLIDAY_GIFT_BRANDS.map(brand => [brand, []]));
@@ -507,7 +512,20 @@ function orderedCatalogIndices(items) {
     const following = [...afterSanPellegrinoSections.values()].flat();
     otherIndices.splice(originalSanPellegrinoPosition ?? firstMovedSection, 0, ...following);
   }
-  return sanPellegrinoIndices.concat([...holidayGiftIndices.values()].flat(), newIndices, otherIndices);
+  let order = sanPellegrinoIndices.concat([...holidayGiftIndices.values()].flat(), newIndices, otherIndices);
+  // Эти разделы идут за товарами из другой категории.
+  for (const [anchorTitle, sectionPattern] of [
+    [LORENZ_SECTION, /^Пастерони · Снеки$/],
+    [OREO_COOKIES, /^Кременкульское(?: · |$)/],
+  ]) {
+    const lastAnchor = order.map(idx => items[idx].s).lastIndexOf(anchorTitle);
+    if (lastAnchor < 0) continue;
+    const anchor = order[lastAnchor];
+    const moved = new Set(order.filter(idx => sectionPattern.test(items[idx].s)));
+    order = order.filter(idx => !moved.has(idx));
+    order.splice(order.indexOf(anchor) + 1, 0, ...moved);
+  }
+  return order;
 }
 
 function init() {
