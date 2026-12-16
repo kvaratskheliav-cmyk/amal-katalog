@@ -33,7 +33,7 @@ body { font-family:'Montserrat',-apple-system,'Segoe UI',Roboto,Arial,sans-serif
 .chip.on { background:#1E5A3B; color:#fff; border-color:#1E5A3B; }
 .list { padding:10px 12px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .sec { grid-column:1/-1; font-size:13px; font-weight:700; color:#8E8E93; margin:6px 2px 0; text-transform:uppercase; letter-spacing:.4px; }
-.sec--holiday { color:#1E5A3B; font-size:16px; text-transform:none; }
+.sec--holiday { color:#D00000; font-size:24px; font-weight:800; text-transform:none; }
 .card { background:#fff; border-radius:12px; padding:8px; display:flex; flex-direction:column; }
 .card img { width:100%; aspect-ratio:1; object-fit:contain; border-radius:8px; background:#F2F2F7; }
 .card--wide { grid-column:1/-1; }
@@ -604,7 +604,7 @@ function render() {
     if (!holidayHeadingShown && holidayGiftBrand(it)) {
       const heading = document.createElement("h2");
       heading.className = "sec sec--holiday";
-      heading.textContent = "Новогодняя Продукция";
+      heading.textContent = "Праздничная продукция";
       list.appendChild(heading);
       holidayHeadingShown = true;
     }
