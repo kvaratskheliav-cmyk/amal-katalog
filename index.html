@@ -449,11 +449,12 @@ function orderedCatalogIndices(items) {
     [SENSOY_SUSHI, []],
     [SENSOY_NOODLES, []],
   ]);
-  let firstMovedSection;
+  let firstMovedSection, originalSanPellegrinoPosition;
   for (const {group, title, indices} of sectionOrder) {
     const compare = sectionSorters.get(title);
     if (compare) indices.sort((a, b) => compare(items[a], items[b]));
     if (/^San Pellegrino(?:\s*·|$)/i.test(title)) {
+      originalSanPellegrinoPosition = otherIndices.length;
       sanPellegrinoIndices.push(...indices);
       continue;
     }
@@ -464,8 +465,7 @@ function orderedCatalogIndices(items) {
   }
   if (firstMovedSection !== undefined) {
     const following = [...afterSanPellegrinoSections.values()].flat();
-    if (sanPellegrinoIndices.length) sanPellegrinoIndices.push(...following);
-    else otherIndices.splice(firstMovedSection, 0, ...following);
+    otherIndices.splice(originalSanPellegrinoPosition ?? firstMovedSection, 0, ...following);
   }
   return sanPellegrinoIndices.concat(newIndices, otherIndices);
 }
