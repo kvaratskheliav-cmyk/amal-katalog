@@ -33,6 +33,7 @@ body { font-family:'Montserrat',-apple-system,'Segoe UI',Roboto,Arial,sans-serif
 .chip.on { background:#1E5A3B; color:#fff; border-color:#1E5A3B; }
 .list { padding:10px 12px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .sec { grid-column:1/-1; font-size:13px; font-weight:700; color:#8E8E93; margin:6px 2px 0; text-transform:uppercase; letter-spacing:.4px; }
+.sec--holiday { color:#1E5A3B; font-size:16px; text-transform:none; }
 .card { background:#fff; border-radius:12px; padding:8px; display:flex; flex-direction:column; }
 .card img { width:100%; aspect-ratio:1; object-fit:contain; border-radius:8px; background:#F2F2F7; }
 .card--wide { grid-column:1/-1; }
@@ -114,6 +115,7 @@ PT = (PT || "").replace(/[^koрrs]/g, "") || "";
 const PT_NAMES = {k:"Крупный опт", o:"Опт", r:"Розничные", s:"Спец цена"};
 const NEW_GROUP = "🆕 Новинки";
 const SAN_PELLEGRINO_ORANGE = "8002270756795";
+const HOLIDAY_GIFT_BRANDS = ["Mieszko", "Династия"];
 const MARS_COOKIES = "Mars · Печенье";
 const MUTTI_SECTION = "Mutti · Томаты и соусы (Италия)";
 const INSTANT_NOODLES = "Сэнсой и Гау До · Лапша быстрого приготовления";
@@ -197,6 +199,10 @@ const EXIM_BULK = new Set(["6947593017210", "16229914974"]);
 function isChocolateCoated(it) { return /в\s+шоколаде/i.test(it.n1c || it.n); }
 function isNoodleCup(it) { return /стакан/i.test(it.n1c || it.n); }
 function isGlass(it) { return /стекло/i.test(it.n1c || it.n); }
+function holidayGiftBrand(it) {
+  const brand = it.s.split(" · ", 1)[0];
+  if (HOLIDAY_GIFT_BRANDS.includes(brand) && /набор/i.test(`${it.s} ${it.n1c || it.n}`)) return brand;
+}
 function packLabel(it) {
   // У некоторых соусов Тамаки объём указан только в названии исходного раздела.
   if (it.s.startsWith(TAMAKI_SAUCES) && /^\d+\s*шт\.?$/i.test(it.p || "")) {
@@ -461,14 +467,16 @@ function orderedCatalogIndices(items) {
   }
   const deCecco = sectionOrder.find(({title}) => title === DE_CECCO_PASTA);
   if (deCecco) {
+    const kremenkulskoeSections = sectionOrder.filter(({title}) => /^Кременкульское(?: · |$)/.test(title));
     const heinzSections = sectionOrder.filter(({title}) => /^Хайнц(?: · |$)/.test(title));
     const kubanSections = sectionOrder.filter(({title}) =>
       /^(?:Кубанская Осень|ПАЯ)(?: · |$)/.test(title) || title === STOEV_PINEAPPLES);
-    const following = new Set([...heinzSections, ...kubanSections]);
+    const following = new Set([...kremenkulskoeSections, ...heinzSections, ...kubanSections]);
     sectionOrder = sectionOrder.filter(section => !following.has(section));
     sectionOrder.splice(sectionOrder.indexOf(deCecco) + 1, 0, ...following);
   }
   const sanPellegrinoIndices = [], newIndices = [], otherIndices = [];
+  const holidayGiftIndices = new Map(HOLIDAY_GIFT_BRANDS.map(brand => [brand, []]));
   const afterSanPellegrinoSections = new Map([
     [PAPRICHI_SAUCES, []],
     [PAPRICHI_VINEGARS, []],
@@ -490,13 +498,16 @@ function orderedCatalogIndices(items) {
     const movedSection = afterSanPellegrinoSections.get(title);
     if (movedSection) firstMovedSection ??= otherIndices.length;
     const target = movedSection || (group === NEW_GROUP ? newIndices : otherIndices);
-    target.push(...indices);
+    for (const idx of indices) {
+      const gifts = holidayGiftIndices.get(holidayGiftBrand(items[idx]));
+      (gifts || target).push(idx);
+    }
   }
   if (firstMovedSection !== undefined) {
     const following = [...afterSanPellegrinoSections.values()].flat();
     otherIndices.splice(originalSanPellegrinoPosition ?? firstMovedSection, 0, ...following);
   }
-  return sanPellegrinoIndices.concat(newIndices, otherIndices);
+  return sanPellegrinoIndices.concat([...holidayGiftIndices.values()].flat(), newIndices, otherIndices);
 }
 
 function init() {
@@ -583,13 +594,20 @@ function restoreCart(param) {
 function render() {
   const list = document.getElementById("list");
   list.innerHTML = "";
-  let lastSec = null, shown = 0;
+  let lastSec = null, shown = 0, holidayHeadingShown = false;
   displayOrder.forEach(idx => {
     const it = DATA.items[idx];
     if (activeGroup && it.g !== activeGroup) return;
     if (query && !normS(it.n).includes(query)) return;
     const price = priceOf(it);
     if (!price) return;                    // без цены этого типа не показываем
+    if (!holidayHeadingShown && holidayGiftBrand(it)) {
+      const heading = document.createElement("h2");
+      heading.className = "sec sec--holiday";
+      heading.textContent = "Новогодняя Продукция";
+      list.appendChild(heading);
+      holidayHeadingShown = true;
+    }
     let section = catalogSection(it);
     if (section === MARS_COOKIES) {
       section = isChocolateCoated(it) ? "Mars · Печенье в шоколаде" : "Mars · Сухое печенье";
