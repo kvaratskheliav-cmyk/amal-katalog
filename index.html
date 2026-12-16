@@ -436,7 +436,7 @@ function orderedCatalogIndices(items) {
     sectionOrder = sectionOrder.filter(({title}) => !titles.includes(title));
     sectionOrder.splice(first, 0, ...brandSections);
   }
-  const newIndices = [], otherIndices = [];
+  const sanPellegrinoIndices = [], newIndices = [], otherIndices = [];
   const afterSanPellegrinoSections = new Map([
     [PAPRICHI_SAUCES, []],
     [PAPRICHI_VINEGARS, []],
@@ -446,22 +446,25 @@ function orderedCatalogIndices(items) {
     [SENSOY_SUSHI, []],
     [SENSOY_NOODLES, []],
   ]);
-  let firstMovedSection, afterSanPellegrino;
+  let firstMovedSection;
   for (const {group, title, indices} of sectionOrder) {
     const compare = sectionSorters.get(title);
     if (compare) indices.sort((a, b) => compare(items[a], items[b]));
+    if (/^San Pellegrino(?:\s*·|$)/i.test(title)) {
+      sanPellegrinoIndices.push(...indices);
+      continue;
+    }
     const movedSection = afterSanPellegrinoSections.get(title);
     if (movedSection) firstMovedSection ??= otherIndices.length;
     const target = movedSection || (group === NEW_GROUP ? newIndices : otherIndices);
     target.push(...indices);
-    if (target === otherIndices && /^San Pellegrino(?:\s*·|$)/i.test(title)) {
-      afterSanPellegrino = otherIndices.length;
-    }
   }
   if (firstMovedSection !== undefined) {
-    otherIndices.splice(afterSanPellegrino ?? firstMovedSection, 0, ...[...afterSanPellegrinoSections.values()].flat());
+    const following = [...afterSanPellegrinoSections.values()].flat();
+    if (sanPellegrinoIndices.length) sanPellegrinoIndices.push(...following);
+    else otherIndices.splice(firstMovedSection, 0, ...following);
   }
-  return newIndices.concat(otherIndices);
+  return sanPellegrinoIndices.concat(newIndices, otherIndices);
 }
 
 function init() {
@@ -472,6 +475,8 @@ function init() {
   }
   displayOrder = orderedCatalogIndices(DATA.items);
   const groups = [...new Set(displayOrder.map(i => DATA.items[i]).filter(priceOf).map(it => it.g))];
+  const news = groups.indexOf(NEW_GROUP);
+  if (news > 0) groups.unshift(...groups.splice(news, 1));
   const chips = document.getElementById("chips");
   const mk = (label, val) => {
     const b = document.createElement("button"); b.className = "chip" + (val === activeGroup ? " on" : "");
