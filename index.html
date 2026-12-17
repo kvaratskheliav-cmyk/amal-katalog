@@ -138,6 +138,7 @@ const TAMAKI_BULK = "Тамаки · Большой формат (HoReCa)";
 const TAMAKI_BREADING = "Тамаки · Панировка";
 const TEA_BRAND_ORDER = ["Акбар", "Bernley", "Gordon", "Do Ghazal"];
 const TEA_BRANDS = new RegExp(`^(?:${TEA_BRAND_ORDER.join("|")})(?: · |$)`, "i");
+const TEA_BRAND_IN_NAME = new RegExp(`^\\s*(?:\\d+\\s+)?(?:чай\\s+)?(${TEA_BRAND_ORDER.join("|")})(?=\\s|$)`, "i");
 const TEA_BAG_COUNT = /(\d+)\s*(?:пакет[а-яё]*|пак\.?(?=\s|$)|конверт[а-яё]*|саше)/i;
 const TEA_SECTIONS = {
   envelopes: "Чай в конвертах",
@@ -327,9 +328,12 @@ function kubanSection(it) {
   return category?.[1] || it.s;
 }
 function catalogSection(it) {
-  const brand = it.s.split(" · ", 1)[0].toLowerCase();
-  const teaBrand = TEA_BRAND_ORDER.find(name => name.toLowerCase() === brand);
-  if (teaBrand) return `${teaBrand} · ${teaSection(it)}`;
+  if (TEA_BRANDS.test(it.s)) {
+    // Из общего прайса «Акбар» могут прийти карточки других марок, например новинки Bernley.
+    const brand = TEA_BRAND_IN_NAME.exec(it.n1c || it.n)?.[1] || it.s.split(" · ", 1)[0];
+    const teaBrand = TEA_BRAND_ORDER.find(name => name.toLowerCase() === brand.toLowerCase());
+    return `${teaBrand} · ${teaSection(it)}`;
+  }
   if (it.s === "Солнечный Остров" && /сухари\s+панировочные/i.test(it.n1c || it.n)) {
     return "Солнечный Остров · Кулинарные добавки";
   }
