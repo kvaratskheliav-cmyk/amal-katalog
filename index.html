@@ -136,7 +136,8 @@ const TAMAKI_VINEGARS = "Тамаки · Уксусы";
 const TAMAKI_SAUCES = "Тамаки · Соусы";
 const TAMAKI_BULK = "Тамаки · Большой формат (HoReCa)";
 const TAMAKI_BREADING = "Тамаки · Панировка";
-const TEA_BRANDS = /^(?:Do Ghazal|Gordon|Акбар|Bernley)(?: · |$)/i;
+const TEA_BRAND_ORDER = ["Акбар", "Bernley", "Gordon", "Do Ghazal"];
+const TEA_BRANDS = new RegExp(`^(?:${TEA_BRAND_ORDER.join("|")})(?: · |$)`, "i");
 const TEA_BAG_COUNT = /(\d+)\s*(?:пакет[а-яё]*|пак\.?(?=\s|$)|конверт[а-яё]*|саше)/i;
 const TEA_SECTIONS = {
   envelopes: "Чай в конвертах",
@@ -181,7 +182,7 @@ const BRAND_SECTION_ORDERS = [
   ["Pringles · Чипсы", LORENZ_SECTION],
   ["Haribo · Мармелад", "Skittles · Драже"],
   OIL_FLOUR_PASTA_ORDER,
-  Object.values(TEA_SECTIONS),
+  TEA_BRAND_ORDER.flatMap(brand => Object.values(TEA_SECTIONS).map(section => `${brand} · ${section}`)),
   [CHIM_CHIM_SAUCES, CHIM_CHIM_SUSHI, CHIM_CHIM_NOODLES, "Чим-Чим · Чипсы нори"],
   [TAMAKI_VINEGARS, TAMAKI_SAUCES, TAMAKI_BULK, TAMAKI_BREADING, "Тамаки · Чипсы нори"],
   [HEINZ_POUCH_SAUCES, HEINZ_CANNED_VEGETABLES],
@@ -326,7 +327,9 @@ function kubanSection(it) {
   return category?.[1] || it.s;
 }
 function catalogSection(it) {
-  if (TEA_BRANDS.test(it.s)) return teaSection(it);
+  const brand = it.s.split(" · ", 1)[0].toLowerCase();
+  const teaBrand = TEA_BRAND_ORDER.find(name => name.toLowerCase() === brand);
+  if (teaBrand) return `${teaBrand} · ${teaSection(it)}`;
   if (it.s === "Солнечный Остров" && /сухари\s+панировочные/i.test(it.n1c || it.n)) {
     return "Солнечный Остров · Кулинарные добавки";
   }
@@ -556,7 +559,10 @@ function orderedCatalogIndices(items) {
   ]);
   let firstMovedSection, originalSanPellegrinoPosition;
   for (const {group, title, indices} of sectionOrder) {
-    const compare = SUN_ISLE_SECTION.test(title) ? compareSunIsleProducts : sectionSorters.get(title);
+    // Название секции чая содержит марку; сортировка фасовок внутри неё общая для всех марок.
+    const compare = SUN_ISLE_SECTION.test(title)
+      ? compareSunIsleProducts
+      : sectionSorters.get(title.replace(TEA_BRANDS, ""));
     if (compare) indices.sort((a, b) => compare(items[a], items[b]));
     if (/^San Pellegrino(?:\s*·|$)/i.test(title)) {
       originalSanPellegrinoPosition = otherIndices.length;
