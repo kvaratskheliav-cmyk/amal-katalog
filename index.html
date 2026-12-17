@@ -116,6 +116,7 @@ const PT_NAMES = {k:"Крупный опт", o:"Опт", r:"Розничные",
 const NEW_GROUP = "🆕 Новинки";
 const SAN_PELLEGRINO_ORANGE = "8002270756795";
 const HOLIDAY_GIFT_BRANDS = ["Mieszko", "Династия"];
+const SUN_ISLE_SECTION = /^Солнечный Остров(?: · |$)/i;
 const LORENZ_SECTION = "Lorenz";
 const MARS_COOKIES = "Mars · Печенье";
 const OREO_COOKIES = "Oreo · Печенье";
@@ -232,6 +233,16 @@ function packSize(it) {
   return Number(size[1].replace(",", ".")) * scale;
 }
 function comparePackSize(a, b) { return packSize(a) - packSize(b); }
+function sunIsleProductName(it) {
+  return it.n.trim()
+    .replace(/^[СC][ОO]\s+/i, "")
+    .replace(/\s*\(\s*банка\s*\)$/i, "")
+    .replace(/\s*[-–—]\s*/g, "-");
+}
+function compareSunIsleProducts(a, b) {
+  return sunIsleProductName(a).localeCompare(sunIsleProductName(b), "ru", {sensitivity: "base"}) ||
+    comparePackSize(a, b);
+}
 function teaSection(it) {
   const name = it.n1c || it.n;
   const description = `${it.s} ${name}`;
@@ -316,6 +327,9 @@ function kubanSection(it) {
 }
 function catalogSection(it) {
   if (TEA_BRANDS.test(it.s)) return teaSection(it);
+  if (it.s === "Солнечный Остров" && /сухари\s+панировочные/i.test(it.n1c || it.n)) {
+    return "Солнечный Остров · Кулинарные добавки";
+  }
   if (/^Mutti(?:\s*·|$)/i.test(it.s)) return MUTTI_SECTION;
   if (it.s === "Благо") {
     const name = it.n1c || it.n;
@@ -542,7 +556,7 @@ function orderedCatalogIndices(items) {
   ]);
   let firstMovedSection, originalSanPellegrinoPosition;
   for (const {group, title, indices} of sectionOrder) {
-    const compare = sectionSorters.get(title);
+    const compare = SUN_ISLE_SECTION.test(title) ? compareSunIsleProducts : sectionSorters.get(title);
     if (compare) indices.sort((a, b) => compare(items[a], items[b]));
     if (/^San Pellegrino(?:\s*·|$)/i.test(title)) {
       originalSanPellegrinoPosition = otherIndices.length;
@@ -572,7 +586,13 @@ function orderedCatalogIndices(items) {
       TEA_BRANDS,
       /^Фунтик(?: · |$)/,
     ],
-    ["Фунтик · Какао 3-в-1", /^Солнечный Остров(?: · |$)/i],
+    [
+      "Фунтик · Какао 3-в-1",
+      /^Солнечный Остров · Кисели(?:\s|$)/i,
+      /^Солнечный Остров · Желе(?:\s|$)/i,
+      /^Солнечный Остров · Перец(?:\s|$)/i,
+      SUN_ISLE_SECTION,
+    ],
   ]) {
     const lastAnchor = order.map(idx => {
       const title = items[idx].s;
